@@ -1,5 +1,5 @@
 ---
-title: "Managing Venue Spaces for Events"
+title: "Managing Faculty Venue Spaces and Scheduling Conflicts"
 sidebarTitle: "Spaces"
 description: "Create and configure physical venue spaces within your faculty — assign capacities and prevent scheduling conflicts across your event calendar."
 ---
@@ -70,7 +70,7 @@ This check is applied on **every event creation and every event update** that ch
 
 ## Capacity vs. Event Capacity
 
-Spaces define a **physical capacity** — the maximum number of people that can fit in the venue. Events can optionally define their own **event capacity** (the `capacity` field on the `events` table), which must be equal to or lower than the space's physical limit.
+Spaces define a **physical capacity** — the maximum number of people that can fit in the venue. Events can optionally define their own **event capacity** (the `capacity` field on the `events` table), which completely overrides the space's physical capacity for registration enforcement purposes. The event capacity may be set higher or lower than the space's capacity.
 
 The `AttendeesService.registerAttendee` method enforces the effective capacity at registration time:
 
@@ -88,7 +88,7 @@ If neither the event nor the space defines a capacity, registration is unlimited
 | `POST` | `/api/spaces` | Create a new space. Body: `{ name, capacity, tenantId }`. |
 | `GET` | `/api/spaces/{id}` | Retrieve a single space by ID. |
 | `PUT` | `/api/spaces/{id}` | Update a space's name and/or capacity. |
-| `DELETE` | `/api/spaces/{id}` | Delete a space (only if no active events are assigned). |
+| `DELETE` | `/api/spaces/{id}` | Delete a space permanently. |
 
 **Listing spaces for a tenant:**
 

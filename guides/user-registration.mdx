@@ -1,5 +1,5 @@
 ---
-title: "Creating an Account and Logging into UniEvents"
+title: "Account Registration and Login — UniEvents Guide"
 sidebarTitle: "Registration & Login"
 description: "Create a UniEvents attendee account, log in, and understand session management — including the unified login for students and faculty staff."
 ---
@@ -88,7 +88,7 @@ If you select **Facultad** but provide credentials belonging to a `role = 'user'
 
 ## Session Management
 
-Once authenticated, a JWT session is stored in an **HTTP-only cookie** named `session`. The cookie is inaccessible to client-side JavaScript and is transmitted only over HTTPS.
+Once authenticated, a JWT session is stored in an **HTTP-only cookie** named `session`. The cookie is inaccessible to client-side JavaScript. In production the cookie carries the `Secure` flag so it is transmitted only over HTTPS; in development the flag is omitted. The cookie also uses `sameSite: "lax"` to protect against cross-site request forgery.
 
 The session payload contains the following claims:
 

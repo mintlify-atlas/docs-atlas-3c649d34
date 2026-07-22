@@ -1,7 +1,7 @@
 ---
 title: "Tenants and Universities: The Multi-Tenant Hierarchy"
 sidebarTitle: "Tenants & Universities"
-description: "Understand how UniEvents organizes universities, faculty tenants, and their relationships in a multi-tenant data model."
+description: "Understand how UniEvents organizes universities, faculty tenants, and categories into a two-level multi-tenant hierarchy with slug-based routing."
 ---
 
 UniEvents is built around a two-level multi-tenant hierarchy. At the top sits a **University** — the institutional anchor that groups together a set of faculties or organizations. Below it are **Tenants**, each representing an individual faculty, club, or department. Every tenant owns its own users, physical spaces, and events, yet is always traceable back to its parent university. This separation lets a single UniEvents deployment serve an entire institution while keeping each faculty's data cleanly isolated.
@@ -125,7 +125,7 @@ Both universities and tenants expose human-readable URL slugs that are auto-gene
 
 The full ownership chain flows like this:
 
-```
+```text
 University (1)
 └── Tenants / Faculties (many)
     ├── Users (many)        ← scoped by tenantId

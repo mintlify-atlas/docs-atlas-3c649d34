@@ -54,6 +54,28 @@ export async function unifiedLoginAction(prevState: any, formData: FormData) {
 }
 ```
 
+## Logout Endpoints (Server Actions)
+
+All logout actions live in `src/app/actions/auth.ts`. Each action calls `deleteSession()` to remove the `session` cookie and then redirects the caller to the appropriate login page.
+
+| Action | Redirects to |
+|---|---|
+| `logoutUser` | `/login` |
+| `logoutFacultyAdmin` | `/login` |
+| `logoutAdmin` | `/admin/login` |
+
+### `logoutUser`
+
+Clears the session cookie and redirects standard `user` accounts to `/login`.
+
+### `logoutFacultyAdmin`
+
+Clears the session cookie and redirects faculty admin users (`tenant_admin`, `event_manager`, `access_control`) to `/login`.
+
+### `logoutAdmin`
+
+Clears the session cookie and redirects the `superadmin` to `/admin/login`.
+
 ## Environment Variables
 
 | Variable | Description |
@@ -78,7 +100,7 @@ After calling `getSession()`, route handlers and Server Components check `sessio
 
 ## `auth.ts` Helper Functions
 
-The four helper functions exported from `src/lib/auth.ts` are the building blocks for every authenticated flow in the application.
+The five helper functions exported from `src/lib/auth.ts` are the building blocks for every authenticated flow in the application.
 
 ```ts
 import { SignJWT, jwtVerify } from "jose";

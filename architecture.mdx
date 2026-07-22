@@ -1,7 +1,7 @@
 ---
-title: "UniEvents System Architecture and Data Model"
+title: "UniEvents Architecture: Data Model, Auth, and Storage"
 sidebarTitle: "Architecture"
-description: "How UniEvents structures its multi-tenant data model, Next.js App Router, service layer, and Supabase storage integration."
+description: "Explore UniEvents system architecture: multi-tenant data model, PostgreSQL schema, service layer, JWT auth, and Supabase storage integration."
 ---
 
 UniEvents is designed around a clean, layered architecture: a PostgreSQL relational database modelled with Drizzle ORM holds all multi-tenant data, a service layer encapsulates every business rule independently of the web framework, and the Next.js 16 App Router exposes three distinct dashboard surfaces — each protected by JWT session cookies validated on the server. This page explains each layer in detail.

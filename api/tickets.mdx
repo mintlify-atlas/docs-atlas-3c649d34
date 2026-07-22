@@ -1,7 +1,7 @@
 ---
-title: "POST /api/tickets/validate — QR Ticket Validation"
+title: "Tickets API — QR Code Validation at the Event Door"
 sidebarTitle: "Tickets"
-description: "POST /api/tickets/validate — validates an attendee's QR ticket token, marks it as used, and logs the scan. Returns attendee name, type, and event title."
+description: "Validates an attendee QR ticket token, marks it as scanned, and logs the scan event. Returns attendee name, type, and event title on success."
 ---
 
 When an attendee registers for a paid or free event in UniEvents, a unique `ticketToken` (UUID) is generated and stored on their `attendees` row. That token is encoded into a QR code displayed on the attendee's ticket page. At the venue door, staff scan the QR and the mobile or web client sends the decoded token to `POST /api/tickets/validate`. The endpoint verifies the token, checks it has not already been used, marks it as scanned, and writes an audit row to `scanLogs` recording who scanned it and when.

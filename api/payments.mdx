@@ -1,7 +1,7 @@
 ---
 title: "Payments API — Reporting and Verification Endpoints"
 sidebarTitle: "Payments"
-description: "Two endpoints handle the UniEvents payment workflow — attendees report payment with POST /api/payments, and faculty admins verify with POST /api/payments/verify."
+description: "Manage the two-step payment flow in UniEvents: submit evidence via POST /api/payments, then approve or reject via POST /api/payments/verify."
 ---
 
 UniEvents uses a two-step manual payment flow suited for bank-transfer and mobile-payment methods common in university environments. First, an attendee submits their bank transaction reference and an optional screenshot via `POST /api/payments` — this stores the evidence against their `attendees` row and leaves the status as `pago_pendiente` (payment pending). Second, a faculty `tenant_admin` reviews the submitted evidence and either approves or rejects it via `POST /api/payments/verify`, which flips the status to `confirmado` or rolls it back to `registrado`. Only the admin whose `tenantId` matches the event's `tenantId` can verify a given payment, preventing cross-tenant access.

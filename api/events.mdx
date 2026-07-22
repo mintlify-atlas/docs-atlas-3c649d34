@@ -1,5 +1,5 @@
 ---
-title: "Events API — CRUD Endpoints for University Events"
+title: "Events API — CRUD Endpoints and Conflict Detection"
 sidebarTitle: "Events"
 description: "REST endpoints for creating, reading, updating, and deleting events in UniEvents. Events require a tenantId and spaceId, with automatic conflict detection."
 ---
@@ -268,3 +268,9 @@ curl -X DELETE "https://your-domain.com/api/events/evt_uuid" \
 ```
 
 **204 Response** — No content. Deletion was successful.
+
+**Error Responses**
+
+| Status | Description |
+|--------|-------------|
+| `401` | No valid session cookie present. |

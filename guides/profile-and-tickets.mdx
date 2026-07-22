@@ -1,5 +1,5 @@
 ---
-title: "User Profile, Tickets, and Notifications"
+title: "Your UniEvents Profile, Tickets, and Notifications"
 sidebarTitle: "Profile & Tickets"
 description: "View your event registrations, access QR-coded tickets, check payment status, and manage notifications from your UniEvents profile."
 ---
@@ -51,11 +51,11 @@ Each registration card shows a status badge. The possible values map directly to
 
 | Status | Badge Label | Meaning |
 |---|---|---|
-| `registrado` | Pendiente de confirmación | Registered for a free event, awaiting any additional processing, or registered for a paid event without payment submitted yet. |
-| `pago_pendiente` | Pago en verificación / Pendiente | Payment submitted (or not yet submitted) for a paid event. Awaiting admin review. |
-| `confirmado` | Confirmado | Payment has been verified (or event is free), ticket is valid. QR code is available. |
+| `registrado` | Confirmado | Free-event registration confirmed automatically at the service layer. The QR button is shown if a `ticketToken` is present. |
+| `pago_pendiente` | Pendiente | Paid-event registration with payment not yet verified by an admin. Shows payment action buttons. |
+| `confirmado` | Confirmado | Payment verified by an admin (or free event). Ticket is valid and the QR code is accessible. |
 
-The profile page maps `pago_pendiente` to the display label **"Pendiente"** and `confirmado` to **"Confirmado"** when rendering status badges.
+The profile page maps `pago_pendiente` to the display label **"Pendiente"**; all other statuses — including `registrado` and `confirmado` — are displayed as **"Confirmado"**. The **Ver Entrada** (QR) button is rendered only when the mapped status equals `"Confirmado"` and a `ticketToken` is present on the record.
 
 ## Reporting Payment
 

@@ -1,5 +1,5 @@
 ---
-title: "Events, Spaces, and Conflict Detection"
+title: "Events, Spaces, Conflict Detection, and Visibility"
 sidebarTitle: "Events & Spaces"
 description: "How UniEvents models events and venue spaces, enforces capacity limits, prevents schedule conflicts, and manages event visibility and status."
 ---
@@ -112,7 +112,7 @@ The `status` field controls whether an event is publicly visible and whether att
   Events created directly by a `tenant_admin` or `superadmin` bypass the approval step and are stored with `status = 'aprobado'` immediately.
 </Info>
 
-```
+```text
 event_manager creates event
         │
         ▼

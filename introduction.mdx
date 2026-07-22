@@ -1,7 +1,7 @@
 ---
-title: "UniEvents: Multi-Tenant University Event Platform"
+title: "UniEvents: Multi-Tenant University Event Management"
 sidebarTitle: "Introduction"
-description: "UniEvents manages the full lifecycle of university events — from faculty publishing and attendee registration to QR ticket scanning and payment verification."
+description: "UniEvents manages the full lifecycle of university events: faculty publishing, attendee registration, QR ticket scanning, and payment verification."
 ---
 
 UniEvents is a multi-tenant SaaS platform built for universities that need to manage events across multiple faculties from a single, unified system. Each faculty operates as an isolated tenant with its own administrators, event spaces, and published events, while a global super administrator maintains full oversight of the entire platform. Students and external attendees can browse public events, register with a QR-coded ticket, and complete payment flows — all without leaving the platform.
@@ -74,6 +74,8 @@ UniEvents is built on a modern, fully-typed TypeScript stack:
 - **bcryptjs** — password hashing
 - **sharp** — server-side image resizing and WebP conversion
 - **Zod** — runtime schema validation for all form inputs and API payloads
+- **qrcode.react** — client-side QR code rendering for attendee tickets
+- **html5-qrcode** — browser-based QR code scanner for the access-control role
 - **Tailwind CSS v4** — utility-first styling
 
 ## Explore Further

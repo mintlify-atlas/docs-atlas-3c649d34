@@ -1,5 +1,5 @@
 ---
-title: "Registering for an Event and Submitting Payment"
+title: "Event Registration and Payment Submission — UniEvents"
 sidebarTitle: "Event Registration"
 description: "Register for a UniEvents event — fill in your details, select your attendee type, upload a payment screenshot for paid events, and receive your ticket."
 ---
@@ -7,7 +7,7 @@ description: "Register for a UniEvents event — fill in your details, select yo
 Attending a UniEvents event requires completing a registration form at `/events/[slug]/register`. Free events issue a confirmed ticket immediately; paid events enter a payment-pending state until a faculty administrator verifies your transfer. This guide walks through the full flow from browsing to receiving your ticket.
 
 <Warning>
-  Only accounts with `role = 'user'` can register for events. If you are logged in as a faculty administrator (`tenant_admin`, `event_manager`, or `access_control`), the `registerForEvent` action will return an error: **"Solo los asistentes regulares pueden registrarse en los eventos."** Administrative accounts must use a separate regular attendee account to register.
+  Only accounts with `role = 'user'` can register for events. If you are logged in as a faculty administrator (`tenant_admin`, `event_manager`, or `access_control`), the `registerForEvent` action will return an error: **"Solo los asistentes regulares pueden registrarse en los eventos. Tu cuenta tiene rol administrativo."** Administrative accounts must use a separate regular attendee account to register.
 </Warning>
 
 ## Registration Flow
@@ -41,7 +41,7 @@ Attending a UniEvents event requires completing a registration form at `/events/
     Click **Confirmar Inscripción** (free) or **Registrar Compra** (paid). The form calls the `registerForEvent` server action. Your email is taken from the authenticated session — not from the form — to prevent spoofing.
   </Step>
   <Step title="Receive your ticket">
-    - **Free events:** Your registration status is set to `registrado` (or `confirmado` if the event is auto-approved). A QR code is displayed immediately on the success screen and is also accessible from your profile.
+    - **Free events:** Your registration status is set directly to `confirmado`. A QR code is displayed immediately on the success screen and is also accessible from your profile.
     - **Paid events:** Your registration status is set to `pago_pendiente`. The faculty administrator must verify your payment before your ticket is confirmed. You will be notified in your profile when the status changes.
   </Step>
 </Steps>
@@ -63,7 +63,7 @@ When registering, you must select one of two attendee types. This value is store
 
 For paid events, the event registration page displays the faculty's mobile payment (Pago Móvil) details so you can complete the transfer before or during registration:
 
-```
+```text
 Banco:        {event.paymentBank}
 Teléfono:     {event.paymentPhone}
 Cédula/RIF:   {event.paymentId}
@@ -106,5 +106,5 @@ Once your form is submitted successfully:
 - Your registration is always accessible from your **profile** at `/profile`, regardless of payment status.
 
 <Note>
-  Duplicate registrations for the same event are prevented at the service layer by `AttendeesService.registerAttendee`. If you attempt to register for an event using an email that already has a registration record for that event, the action will return an error.
+  Duplicate registrations for the same event are prevented at the service layer by `AttendeesService.registerAttendee`. If you attempt to register for an event with a user account (`userId`) that already has a registration record for that event, the action returns the error: **"Ya estás registrado en este evento."**
 </Note>
