@@ -1,0 +1,168 @@
+---
+title: "POST /api/tickets/validate — QR Ticket Validation"
+sidebarTitle: "Tickets"
+description: "POST /api/tickets/validate — validates an attendee's QR ticket token, marks it as used, and logs the scan. Returns attendee name, type, and event title."
+---
+
+When an attendee registers for a paid or free event in UniEvents, a unique `ticketToken` (UUID) is generated and stored on their `attendees` row. That token is encoded into a QR code displayed on the attendee's ticket page. At the venue door, staff scan the QR and the mobile or web client sends the decoded token to `POST /api/tickets/validate`. The endpoint verifies the token, checks it has not already been used, marks it as scanned, and writes an audit row to `scanLogs` recording who scanned it and when.
+
+---
+
+## POST /api/tickets/validate
+
+Validates a QR ticket token, marks it as used by setting `attendees.scannedAt = now()`, and inserts a new row into `scanLogs` with the `eventId`, `attendeeId`, and the `scannedBy` user ID from the session.
+
+### Authentication
+
+Required. The session must carry one of the following roles:
+
+| Role | Description |
+|------|-------------|
+| `tenant_admin` | Faculty administrator |
+| `event_manager` | Manager assigned to the event |
+| `superadmin` | Platform-level superadmin |
+| `access_control` | Door staff role with scan-only permissions |
+
+Any other role — or a missing session — returns `401 Unauthorized`.
+
+### Request Body
+
+<ParamField body="token" type="string" required>
+  The `ticketToken` UUID decoded from the attendee's QR code. This is a UUID string (e.g. `"d290f1ee-6c54-4b01-90e6-d701748f0851"`).
+</ParamField>
+
+```bash
+curl -X POST "https://your-domain.com/api/tickets/validate" \
+  -H "Content-Type: application/json" \
+  -H "Cookie: session=<your-session-cookie>" \
+  -d '{
+    "token": "d290f1ee-6c54-4b01-90e6-d701748f0851"
+  }'
+```
+
+---
+
+### Response `200` — Access Permitted
+
+The token is valid and has not been scanned before. The attendee row is updated and a scan log entry is created.
+
+<ResponseField name="success" type="boolean">
+  Always `true` on a successful scan.
+</ResponseField>
+
+<ResponseField name="message" type="string">
+  Human-readable confirmation string: `"Acceso Permitido (200)"`.
+</ResponseField>
+
+<ResponseField name="attendee" type="object">
+  Summary of the validated attendee.
+  <Expandable title="attendee fields">
+    <ResponseField name="attendee.name" type="string">
+      Full name of the attendee as recorded at registration.
+    </ResponseField>
+    <ResponseField name="attendee.type" type="string">
+      Attendee type: `"estudiante"` (student) or `"foraneo"` (external/guest).
+    </ResponseField>
+    <ResponseField name="attendee.event" type="string">
+      Title of the event the ticket belongs to.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+```json
+{
+  "success": true,
+  "message": "Acceso Permitido (200)",
+  "attendee": {
+    "name": "María García",
+    "type": "estudiante",
+    "event": "Annual Engineering Symposium 2024"
+  }
+}
+```
+
+---
+
+### Response `404` — Token Not Found
+
+No attendee record matches the provided token. The QR code may be malformed, forged, or belong to a different environment.
+
+<ResponseField name="error" type="string">
+  `"Entrada no encontrada (404)"`
+</ResponseField>
+
+```json
+{
+  "error": "Entrada no encontrada (404)"
+}
+```
+
+---
+
+### Response `409` — Already Scanned
+
+The token was found but `attendees.scannedAt` is already set, meaning the ticket was previously validated.
+
+<ResponseField name="error" type="string">
+  `"Entrada ya utilizada (409)"`
+</ResponseField>
+
+<ResponseField name="scannedAt" type="string">
+  ISO 8601 timestamp of the original scan, so staff can see when and verify with the attendee.
+</ResponseField>
+
+```json
+{
+  "error": "Entrada ya utilizada (409)",
+  "scannedAt": "2024-11-21T19:45:32.123Z"
+}
+```
+
+---
+
+### Response `401` — Unauthorized
+
+The request has no valid session or the authenticated user's role is not in the allowed list.
+
+<ResponseField name="error" type="string">
+  `"Unauthorized"`
+</ResponseField>
+
+```json
+{
+  "error": "Unauthorized"
+}
+```
+
+---
+
+### Response `400` — Missing Token
+
+The request body was received but the `token` field was absent or empty.
+
+<ResponseField name="error" type="string">
+  `"Token is required"`
+</ResponseField>
+
+```json
+{
+  "error": "Token is required"
+}
+```
+
+---
+
+### Error Summary
+
+| Status | Condition |
+|--------|-----------|
+| `200` | Token valid, attendee admitted, scan logged. |
+| `400` | `token` field missing from request body. |
+| `401` | Not authenticated or role not permitted. |
+| `404` | No attendee found with that `ticketToken`. |
+| `409` | Ticket was already scanned — `scannedAt` is returned. |
+| `500` | Unexpected server or database error. |
+
+<Warning>
+  **Each token is single-use.** Once a ticket has been successfully validated (`200`), the `scannedAt` field is permanently set on the `attendees` row. Any subsequent validation attempt for the same token will return `409`, even if it is the same staff member re-scanning within seconds. Present the `scannedAt` timestamp from the `409` response to the attendee as proof of the earlier entry.
+</Warning>

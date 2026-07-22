@@ -1,47 +1,148 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Get Started with UniEvents in 5 Steps"
+sidebarTitle: "Quickstart"
+description: "Set up UniEvents locally — configure your database, environment variables, run migrations, seed data, and start the dev server in under 10 minutes."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
-
-## Prerequisites
-
-Before you begin, you must have:
-
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+This guide walks you through running UniEvents on your local machine from scratch. By the end you'll have a fully seeded PostgreSQL database, all environment variables configured, and the development server running with five ready-to-use test accounts — one for each role in the system.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Clone the repo and install dependencies">
+    Clone the repository and install all dependencies using `pnpm`. UniEvents uses `pnpm` as its package manager — make sure it is installed before proceeding.
 
     ```bash
-    npm install your-package
+    git clone https://github.com/Edfermachado/proyectoSistemas.git
+    cd proyectoSistemas
+    pnpm install
     ```
+
+    This installs all runtime and dev dependencies declared in `package.json`, including Next.js 16, Drizzle ORM, Supabase JS, jose, sharp, and Zod.
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+
+  <Step title="Set up environment variables">
+    Create a `.env.local` file in the project root. All variables below are read at runtime by the application — none have defaults that are safe for production.
 
     ```bash
-    your-cli init
+    cp .env.example .env.local   # if an example file exists, otherwise create it manually
     ```
+
+    ```ini
+    # .env.local
+
+    # ─── Database ───────────────────────────────────────────────────────────────
+    # PostgreSQL connection string.
+    # Default targets the local Supabase Postgres instance on port 54322.
+    DATABASE_URI=postgresql://postgres:postgres@127.0.0.1:54322/postgres
+
+    # ─── Authentication ──────────────────────────────────────────────────────────
+    # Secret used to sign HS256 JWT session cookies via the `jose` library.
+    # Must be at least 32 characters long.
+    JWT_SECRET=uni-events-super-secret-key-32-chars!!
+
+    # ─── Supabase Storage ────────────────────────────────────────────────────────
+    # Your Supabase project URL (e.g. https://xxxx.supabase.co).
+    NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+
+    # Public anon key — safe to expose in browser bundles.
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+
+    # Service role key — server-side only, never expose to the browser.
+    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
+    # ─── Runtime ─────────────────────────────────────────────────────────────────
+    NODE_ENV=development
+    ```
+
+    The table below summarises every variable:
+
+    | Variable | Required | Description |
+    |---|---|---|
+    | `DATABASE_URI` | ✅ Yes | Full PostgreSQL connection string. Falls back to `postgresql://postgres:postgres@127.0.0.1:54322/postgres` in `drizzle.config.ts` only — always set explicitly. |
+    | `JWT_SECRET` | ✅ Yes | Signing key for session JWTs. Defaults to `uni-events-super-secret-key-32-chars!!` in `src/lib/auth.ts` — **change this in production**. |
+    | `NEXT_PUBLIC_SUPABASE_URL` | ⚠️ Optional | Supabase project URL. If omitted, the Supabase client is not initialised and file uploads fall back to local storage. |
+    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ⚠️ Optional | Supabase public anon key. Used as a fallback if `SUPABASE_SERVICE_ROLE_KEY` is not set. |
+    | `SUPABASE_SERVICE_ROLE_KEY` | ⚠️ Optional | Supabase service role key for privileged server-side uploads. Takes precedence over the anon key. |
+    | `NODE_ENV` | ✅ Yes | Set to `development` locally. In production the session cookie `secure` flag is automatically enabled. |
+
+    <Note>
+      The default `JWT_SECRET` value (`uni-events-super-secret-key-32-chars!!`) is public and must **never** be used in a production deployment. Generate a cryptographically random secret of at least 32 characters — for example:
+      ```bash
+      openssl rand -base64 32
+      ```
+    </Note>
+
+    <Tip>
+      Supabase Storage is entirely optional for local development. When `NEXT_PUBLIC_SUPABASE_URL` or the key variables are missing, `src/lib/supabase.ts` exports `null` for the client and all upload functions gracefully return `null`, triggering the local filesystem fallback at `/public/uploads`. You can run the full application without a Supabase account.
+    </Tip>
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+
+  <Step title="Run Drizzle migrations">
+    Apply the database schema to your PostgreSQL instance using Drizzle Kit. Choose the command that matches your workflow:
 
     ```bash
-    your-cli start
+    # Push the schema directly to the database (recommended for local dev — no migration files needed)
+    pnpm drizzle-kit push
+
+    # — OR — generate SQL migration files and then apply them
+    pnpm drizzle-kit generate
+    pnpm drizzle-kit migrate
     ```
+
+    Drizzle Kit reads the connection string from `DATABASE_URI` (via `drizzle.config.ts`) and creates all 10 tables: `universities`, `categories`, `tenants`, `users`, `spaces`, `events`, `attendees`, `event_requests`, `system_settings`, and `scan_logs`, along with all enum types and indexes.
+
+    <Note>
+      `drizzle-kit push` is non-destructive on existing data but will apply schema changes immediately. Use `drizzle-kit migrate` in staging and production environments where you want a reviewable migration history.
+    </Note>
+  </Step>
+
+  <Step title="Seed the database">
+    Populate the database with demo universities, faculties, spaces, events, and test users by running the seed script:
+
+    ```bash
+    pnpm seed
+    ```
+
+    This executes `src/db/seed.ts` via `tsx` and creates the following data:
+
+    **Universities & Faculties**
+    - Universidad Central de Tecnología → Facultad de Ingeniería, Facultad de Ciencias de la Computación
+    - Universidad Nacional de Artes → Facultad de Bellas Artes
+
+    **Events** — 8 sample events across all three faculties (free and paid)
+
+    **Test Accounts**
+
+    | Role | Email | Password | Dashboard |
+    |---|---|---|---|
+    | Super Admin | `admin@gmail.com` | `admin` | `/admin` |
+    | Faculty Admin (Decano) | `decano@gmail.com` | `decano` | `/faculty-admin` |
+    | Event Manager | `gestor@gmail.com` | `gestor` | `/faculty-admin` |
+    | Access Control | `portero@gmail.com` | `portero123` | `/faculty-admin` |
+    | Regular User | `estudiante@gmail.com` | `123456` | `/` |
+
+    The seed script also pre-registers the student user in two events (one free with `confirmado` status, one paid with `pago_pendiente` status) and prints the corresponding QR ticket tokens to the console so you can test the scanner immediately.
+
+    <Warning>
+      The seed script **deletes all existing data** before inserting fresh records (`db.delete(...)` is called for every table in order). Do not run `pnpm seed` against a database that contains data you want to keep.
+    </Warning>
+  </Step>
+
+  <Step title="Start the development server">
+    Launch the Next.js development server:
+
+    ```bash
+    pnpm dev
+    ```
+
+    The application is now available at **[http://localhost:3000](http://localhost:3000)**.
+
+    | URL | Description |
+    |---|---|
+    | `http://localhost:3000` | Public-facing app — browse universities and events |
+    | `http://localhost:3000/admin` | Super Admin dashboard |
+    | `http://localhost:3000/faculty-admin` | Faculty Admin / Event Manager dashboard |
+    | `http://localhost:3000/login` | Login page for all roles |
+
+    Sign in with any of the seeded test accounts listed in Step 4 to explore the platform from each role's perspective.
   </Step>
 </Steps>
-
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>

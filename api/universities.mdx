@@ -1,0 +1,172 @@
+---
+title: "Universities API — Top-Level Institution Endpoints"
+sidebarTitle: "Universities"
+description: "REST endpoints for managing universities in UniEvents — create institutions, list them for public discovery, and manage university metadata."
+---
+
+Universities are the top-level institutions in UniEvents. Each university contains one or more faculty tenants, which in turn own spaces, events, and users. Universities are publicly discoverable — no authentication is required to read them. When a university is created or renamed, a unique URL slug is automatically generated from the name. Note that deleting a university with associated tenants will fail; remove or reassign all dependent tenants first.
+
+---
+
+## GET /api/universities
+
+Returns all universities registered in the platform, ordered by creation date (newest first).
+
+**Authentication:** Not required.
+
+```bash
+curl "https://your-domain.com/api/universities"
+```
+
+**200 Response**
+
+```json
+[
+  {
+    "id": "univ_uuid",
+    "name": "Universidad Central de Venezuela",
+    "slug": "universidad-central-de-venezuela",
+    "description": "La universidad más antigua y prestigiosa de Venezuela.",
+    "logoUrl": "https://cdn.supabase.io/storage/v1/object/public/logos/ucv.png",
+    "createdAt": "2024-12-01T08:00:00.000Z"
+  }
+]
+```
+
+<ResponseField name="id" type="string">UUID of the university.</ResponseField>
+<ResponseField name="name" type="string">Full display name of the university. Must be unique across the platform.</ResponseField>
+<ResponseField name="slug" type="string | null">URL-safe identifier auto-generated from the university name.</ResponseField>
+<ResponseField name="description" type="string | null">Optional description of the institution.</ResponseField>
+<ResponseField name="logoUrl" type="string | null">Public URL for the university's logo image.</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Timestamp when the university record was created.</ResponseField>
+
+---
+
+## POST /api/universities
+
+Creates a new university. A unique slug is automatically generated from the `name` field.
+
+**Authentication:** Not required at the route level.
+
+**Content-Type:** `application/json`
+
+<ParamField body="name" type="string" required>
+  Full name of the university. Must be unique across the platform.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description or tagline for the institution.
+</ParamField>
+
+<ParamField body="logoUrl" type="string">
+  Public URL pointing to the university's logo image.
+</ParamField>
+
+```bash
+curl -X POST "https://your-domain.com/api/universities" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Universidad Simón Bolívar",
+    "description": "Universidad tecnológica de excelencia ubicada en Sartenejas, Caracas.",
+    "logoUrl": "https://cdn.supabase.io/storage/v1/object/public/logos/usb.png"
+  }'
+```
+
+**201 Response**
+
+```json
+{
+  "id": "univ_uuid_new",
+  "name": "Universidad Simón Bolívar",
+  "slug": "universidad-simon-bolivar",
+  "description": "Universidad tecnológica de excelencia ubicada en Sartenejas, Caracas.",
+  "logoUrl": "https://cdn.supabase.io/storage/v1/object/public/logos/usb.png",
+  "createdAt": "2025-08-21T09:15:00.000Z"
+}
+```
+
+---
+
+## GET /api/universities/\{id\}
+
+Returns a single university by UUID.
+
+**Authentication:** Not required.
+
+<ParamField path="id" type="string" required>
+  UUID of the university to retrieve.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/universities/univ_uuid"
+```
+
+**200 Response** — Single university object with the same fields as the list response above.
+
+**404 Response**
+
+```json
+{ "error": "Not Found" }
+```
+
+---
+
+## PUT /api/universities/\{id\}
+
+Updates an existing university. Only the fields included in the request body are modified. If `name` is updated, the slug is automatically regenerated.
+
+**Authentication:** Not required at the route level.
+
+**Content-Type:** `application/json`
+
+<ParamField path="id" type="string" required>
+  UUID of the university to update.
+</ParamField>
+
+<ParamField body="name" type="string">
+  Updated display name. Triggers slug regeneration if provided.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description text.
+</ParamField>
+
+<ParamField body="logoUrl" type="string">
+  Updated logo URL.
+</ParamField>
+
+```bash
+curl -X PUT "https://your-domain.com/api/universities/univ_uuid" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "description": "La universidad más antigua de Venezuela, fundada en 1721."
+  }'
+```
+
+**200 Response** — The updated university object.
+
+---
+
+## DELETE /api/universities/\{id\}
+
+Permanently deletes a university. If the university has associated tenants (faculties), the database constraint will prevent deletion and the API returns a `400` error.
+
+**Authentication:** Not required at the route level.
+
+<ParamField path="id" type="string" required>
+  UUID of the university to delete.
+</ParamField>
+
+```bash
+curl -X DELETE "https://your-domain.com/api/universities/univ_uuid"
+```
+
+**200 Response** — Returns the deleted university object on success.
+
+**400 Response** — Returned when the university cannot be deleted due to existing tenant associations.
+
+```json
+{
+  "error": "No se pudo eliminar. Verifique que no tenga facultades asociadas."
+}
+```

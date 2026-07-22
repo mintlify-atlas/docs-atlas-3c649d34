@@ -1,0 +1,145 @@
+{
+  "projectType": "saas",
+  "projectName": "UniEvents",
+  "projectDescription": "A multi-tenant university event management platform built with Next.js, enabling faculties to publish events, manage attendee registrations with QR-code ticket validation, and process payments — all within a role-based admin ecosystem.",
+  "theme": "luma",
+  "primaryColor": "#1E3A5F",
+  "lightColor": "#EAF0F8",
+  "darkColor": "#0F1F33",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Overview",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/tenants-and-universities",
+              "concepts/roles-and-permissions",
+              "concepts/events-and-spaces",
+              "concepts/tickets-and-payments"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Admin Portal",
+            "pages": [
+              "guides/superadmin-dashboard",
+              "guides/managing-universities",
+              "guides/managing-tenants",
+              "guides/managing-users"
+            ]
+          },
+          {
+            "group": "Faculty Admin Portal",
+            "pages": [
+              "guides/faculty-admin-overview",
+              "guides/creating-events",
+              "guides/managing-spaces",
+              "guides/attendee-management",
+              "guides/qr-scanner",
+              "guides/external-requests"
+            ]
+          },
+          {
+            "group": "End-User Experience",
+            "pages": [
+              "guides/user-registration",
+              "guides/browsing-events",
+              "guides/event-registration",
+              "guides/profile-and-tickets"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/auth-overview",
+              "api/auth-session"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "api/events",
+              "api/users",
+              "api/tenants",
+              "api/universities",
+              "api/spaces",
+              "api/categories",
+              "api/tickets",
+              "api/payments"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-tenant architecture grouping faculties under universities",
+    "Role-based access control (superadmin, tenant_admin, event_manager, access_control, user)",
+    "Event creation with space conflict detection and slug generation",
+    "QR-code ticket generation and real-time scanner for access control",
+    "Payment reporting workflow with screenshot upload and admin verification",
+    "External request system for sponsorships, press accreditation, and broadcasting rights",
+    "Faculty and system-wide analytics dashboards with KPI metrics",
+    "Supabase storage integration for event images and payment screenshots",
+    "JWT session-based authentication with HTTP-only cookies",
+    "Audit log trail of all QR scan events per faculty"
+  ],
+  "publicApiSurface": [
+    "GET /api/events?tenantId={id}",
+    "POST /api/events (multipart/form-data)",
+    "GET /api/events/{id}",
+    "PUT /api/events/{id}",
+    "DELETE /api/events/{id}",
+    "GET /api/universities",
+    "POST /api/universities",
+    "GET /api/universities/{id}",
+    "PUT /api/universities/{id}",
+    "DELETE /api/universities/{id}",
+    "GET /api/tenants",
+    "POST /api/tenants",
+    "GET /api/tenants/{id}",
+    "PUT /api/tenants/{id}",
+    "DELETE /api/tenants/{id}",
+    "GET /api/users?tenantId={id}",
+    "POST /api/users",
+    "GET /api/users/{id}",
+    "PUT /api/users/{id}",
+    "DELETE /api/users/{id}",
+    "GET /api/users/managers",
+    "POST /api/users/managers",
+    "GET /api/users/notifications",
+    "GET /api/spaces?tenantId={id}",
+    "POST /api/spaces",
+    "GET /api/spaces/{id}",
+    "PUT /api/spaces/{id}",
+    "DELETE /api/spaces/{id}",
+    "GET /api/categories",
+    "POST /api/categories",
+    "GET /api/categories/{id}",
+    "PUT /api/categories/{id}",
+    "DELETE /api/categories/{id}",
+    "POST /api/tickets/validate",
+    "POST /api/payments",
+    "POST /api/payments/verify",
+    "GET /api/auth/me"
+  ]
+}

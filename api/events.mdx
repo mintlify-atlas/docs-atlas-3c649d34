@@ -1,0 +1,270 @@
+---
+title: "Events API — CRUD Endpoints for University Events"
+sidebarTitle: "Events"
+description: "REST endpoints for creating, reading, updating, and deleting events in UniEvents. Events require a tenantId and spaceId, with automatic conflict detection."
+---
+
+The Events API is the core of UniEvents. Each event belongs to a faculty tenant and is bound to a physical space. Before an event is persisted, the service layer runs an overlap check — if another event already occupies the same space during the requested time window, the request is rejected with a `CONF_001` conflict error. Images are uploaded to Supabase storage, compressed to WebP via Sharp, and the resulting URL is stored alongside the event record.
+
+---
+
+## GET /api/events
+
+Returns all events that belong to a given tenant, ordered by creation date (newest first). Each event in the response includes the related `space` object.
+
+**Authentication:** Not required.
+
+<ParamField query="tenantId" type="string" required>
+  The UUID of the tenant (faculty) whose events you want to retrieve. Returns `400` if omitted.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/events?tenantId=a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+```
+
+**200 Response**
+
+```json
+[
+  {
+    "id": "evt_uuid",
+    "title": "Congreso de Ingeniería 2025",
+    "slug": "congreso-de-ingenieria-2025",
+    "description": "Evento anual de la facultad de ingeniería.",
+    "date": "2025-09-15T09:00:00.000Z",
+    "price": "0.00",
+    "imageUrl": "https://cdn.supabase.io/storage/v1/object/public/events/event-1234567890.webp",
+    "duration": 120,
+    "tenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "spaceId": "sp_uuid",
+    "capacity": 200,
+    "visibility": "publico",
+    "status": "aprobado",
+    "requiresIpProtection": false,
+    "isFeatured": false,
+    "paymentPhone": null,
+    "paymentId": null,
+    "paymentBank": null,
+    "managerId": "usr_uuid",
+    "createdAt": "2025-08-01T14:22:00.000Z",
+    "space": {
+      "id": "sp_uuid",
+      "name": "Auditorio Principal",
+      "capacity": 300,
+      "tenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "createdAt": "2025-01-10T10:00:00.000Z"
+    }
+  }
+]
+```
+
+<ResponseField name="id" type="string">UUID of the event.</ResponseField>
+<ResponseField name="title" type="string">Display title of the event.</ResponseField>
+<ResponseField name="slug" type="string">URL-safe unique identifier auto-generated from the title.</ResponseField>
+<ResponseField name="description" type="string | null">Optional longer description of the event.</ResponseField>
+<ResponseField name="date" type="string (ISO 8601)">Start date and time of the event in UTC.</ResponseField>
+<ResponseField name="price" type="string (decimal)">Ticket price. Defaults to `"0.00"` for free events.</ResponseField>
+<ResponseField name="imageUrl" type="string | null">Supabase public URL for the event cover image (WebP).</ResponseField>
+<ResponseField name="duration" type="integer">Duration in minutes. Defaults to `60`.</ResponseField>
+<ResponseField name="tenantId" type="string">UUID of the owning tenant (faculty).</ResponseField>
+<ResponseField name="spaceId" type="string">UUID of the reserved venue space.</ResponseField>
+<ResponseField name="capacity" type="integer | null">Maximum number of attendees. `null` means unlimited.</ResponseField>
+<ResponseField name="visibility" type='"publico" | "privado"'>Whether the event is publicly listed or restricted.</ResponseField>
+<ResponseField name="status" type='"pendiente" | "aprobado" | "rechazado"'>Approval status. Events created by `event_manager` users start as `"pendiente"`; `tenant_admin` and `superadmin` events default to `"aprobado"`.</ResponseField>
+<ResponseField name="requiresIpProtection" type="boolean">If `true`, access to the event is restricted by IP.</ResponseField>
+<ResponseField name="isFeatured" type="boolean">Whether the event is highlighted on the tenant's public page.</ResponseField>
+<ResponseField name="paymentPhone" type="string | null">Mobile payment phone number (for mobile transfer payments).</ResponseField>
+<ResponseField name="paymentId" type="string | null">Payment account identifier.</ResponseField>
+<ResponseField name="paymentBank" type="string | null">Bank name for payment instructions.</ResponseField>
+<ResponseField name="managerId" type="string">UUID of the user responsible for managing this event.</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Timestamp when the record was created.</ResponseField>
+<ResponseField name="space" type="object">Related space object. See the Spaces schema for field details.</ResponseField>
+
+---
+
+## POST /api/events
+
+Creates a new event. The request must be sent as `multipart/form-data` to support optional image upload. The service checks for scheduling conflicts in the target space before inserting the record. A unique slug is generated automatically from the title.
+
+**Authentication:** Required (session cookie). Returns `401` if no valid session is present.
+
+**Content-Type:** `multipart/form-data`
+
+<ParamField body="title" type="string" required>
+  Display title for the event.
+</ParamField>
+
+<ParamField body="tenantId" type="string" required>
+  UUID of the tenant (faculty) that owns this event.
+</ParamField>
+
+<ParamField body="spaceId" type="string" required>
+  UUID of the space where the event will be held. Used for conflict detection.
+</ParamField>
+
+<ParamField body="date" type="string" required>
+  ISO 8601 date-time string for the event start time (e.g. `"2025-09-15T09:00:00.000Z"`).
+</ParamField>
+
+<ParamField body="managerId" type="string" required>
+  UUID of the user who will manage this event. Returns `400` if omitted.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description of the event.
+</ParamField>
+
+<ParamField body="duration" type="integer">
+  Duration in minutes. Defaults to `60` if not provided.
+</ParamField>
+
+<ParamField body="price" type="string">
+  Ticket price as a decimal string (e.g. `"15.00"`). Defaults to `"0"`.
+</ParamField>
+
+<ParamField body="capacity" type="integer">
+  Maximum attendee count. Omit or leave blank for no cap.
+</ParamField>
+
+<ParamField body="visibility" type='"publico" | "privado"'>
+  Listing visibility. Defaults to `"publico"`.
+</ParamField>
+
+<ParamField body="requiresIpProtection" type='"true" | "false"'>
+  String boolean. Set to `"true"` to enable IP-based access restriction.
+</ParamField>
+
+<ParamField body="image" type="File">
+  Optional cover image. Accepted formats: `image/jpeg`, `image/png`, `image/webp`. Maximum size: **5 MB**. The image is resized to 1200×800, converted to WebP at 80% quality, and uploaded to Supabase storage.
+</ParamField>
+
+<ParamField body="paymentPhone" type="string">
+  Phone number for mobile transfer payment instructions.
+</ParamField>
+
+<ParamField body="paymentId" type="string">
+  Account ID for payment instructions.
+</ParamField>
+
+<ParamField body="paymentBank" type="string">
+  Bank name for payment instructions.
+</ParamField>
+
+```bash
+curl -X POST "https://your-domain.com/api/events" \
+  -H "Cookie: session=<your-session-token>" \
+  -F "title=Congreso de Ingeniería 2025" \
+  -F "date=2025-09-15T09:00:00.000Z" \
+  -F "duration=120" \
+  -F "tenantId=a1b2c3d4-e5f6-7890-abcd-ef1234567890" \
+  -F "spaceId=sp_uuid" \
+  -F "managerId=usr_uuid" \
+  -F "visibility=publico" \
+  -F "price=0" \
+  -F "image=@/path/to/cover.jpg"
+```
+
+**201 Response** — Returns the newly created event object (same shape as the GET response above).
+
+**Error Responses**
+
+| Status | Code | Description |
+|--------|------|-------------|
+| `400` | — | Missing required field (`title`, `date`, `tenantId`, `spaceId`, or `managerId`). |
+| `400` | — | Image exceeds 5 MB or is an unsupported format. |
+| `401` | — | No valid session cookie present. |
+| `409` | `CONF_001` | The requested space is already booked during the specified time window. |
+
+```json
+{ "error": "CONF_001: El espacio ya está reservado para esa fecha y hora." }
+```
+
+---
+
+## GET /api/events/\{id\}
+
+Returns a single event by its UUID, including the related `space` object.
+
+**Authentication:** Not required.
+
+<ParamField path="id" type="string" required>
+  UUID of the event to retrieve.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/events/evt_uuid"
+```
+
+**200 Response** — A single event object with the same fields as the list response above.
+
+**404 Response**
+
+```json
+{ "error": "Not found" }
+```
+
+---
+
+## PUT /api/events/\{id\}
+
+Updates an existing event. Accepts either `multipart/form-data` (to replace the cover image) or `application/json` (for field-only updates). All fields are optional — only provided fields are updated.
+
+If `spaceId`, `date`, or `duration` is included in the update payload, the conflict check runs again (excluding the current event from the comparison).
+
+**Authentication:** Required (session cookie). Returns `401` if no valid session is present.
+
+<ParamField path="id" type="string" required>
+  UUID of the event to update.
+</ParamField>
+
+<ParamField body="title" type="string">Updated title. Triggers slug regeneration.</ParamField>
+<ParamField body="description" type="string">Updated description.</ParamField>
+<ParamField body="date" type="string">New start date-time (ISO 8601). Triggers conflict check.</ParamField>
+<ParamField body="duration" type="integer">New duration in minutes. Triggers conflict check.</ParamField>
+<ParamField body="price" type="string">Updated ticket price.</ParamField>
+<ParamField body="spaceId" type="string">New space UUID. Triggers conflict check.</ParamField>
+<ParamField body="capacity" type="integer">Updated attendee cap.</ParamField>
+<ParamField body="visibility" type='"publico" | "privado"'>Updated visibility setting.</ParamField>
+<ParamField body="status" type='"pendiente" | "aprobado" | "rechazado"'>Updated approval status.</ParamField>
+<ParamField body="requiresIpProtection" type="boolean">Updated IP protection flag.</ParamField>
+<ParamField body="managerId" type="string">UUID of the new manager.</ParamField>
+<ParamField body="paymentPhone" type="string">Updated payment phone.</ParamField>
+<ParamField body="paymentId" type="string">Updated payment account ID.</ParamField>
+<ParamField body="paymentBank" type="string">Updated payment bank name.</ParamField>
+<ParamField body="image" type="File">Replacement cover image (`multipart/form-data` only). Same size and format rules as POST.</ParamField>
+
+```bash
+# JSON update (no image change)
+curl -X PUT "https://your-domain.com/api/events/evt_uuid" \
+  -H "Cookie: session=<your-session-token>" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "aprobado", "capacity": 250}'
+```
+
+**200 Response** — The updated event object.
+
+**Error Responses**
+
+| Status | Code | Description |
+|--------|------|-------------|
+| `401` | — | No valid session cookie. |
+| `409` | `CONF_001` | Space conflict detected after applying the new `spaceId`, `date`, or `duration`. |
+
+---
+
+## DELETE /api/events/\{id\}
+
+Permanently deletes an event by its UUID.
+
+**Authentication:** Required (session cookie). Returns `401` if no valid session is present.
+
+<ParamField path="id" type="string" required>
+  UUID of the event to delete.
+</ParamField>
+
+```bash
+curl -X DELETE "https://your-domain.com/api/events/evt_uuid" \
+  -H "Cookie: session=<your-session-token>"
+```
+
+**204 Response** — No content. Deletion was successful.

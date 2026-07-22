@@ -1,0 +1,370 @@
+---
+title: "Users API — Accounts, Managers, and Notifications"
+sidebarTitle: "Users"
+description: "REST endpoints for managing user accounts in UniEvents — list users by tenant, create accounts, manage event managers, and fetch user notifications."
+---
+
+The Users API covers the full lifecycle of user accounts within UniEvents. Users are always scoped to a tenant (faculty), except for `superadmin` accounts which operate globally. The service layer hashes all passwords with bcrypt before they reach the database — never store or transmit plain-text passwords. The `/managers` sub-resource provides tenant-scoped manager management, while `/notifications` derives real-time alerts from each user's event attendance records.
+
+---
+
+## GET /api/users
+
+Returns all users that belong to a specific tenant, ordered by creation date (newest first).
+
+**Authentication:** Not required.
+
+<ParamField query="tenantId" type="string" required>
+  UUID of the tenant whose users you want to list. Returns `400` if omitted.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/users?tenantId=a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+```
+
+**200 Response**
+
+```json
+[
+  {
+    "id": "usr_uuid",
+    "email": "maria.garcia@universidad.edu",
+    "name": "María",
+    "lastName": "García",
+    "documentId": "V-12345678",
+    "phone": "+58 412 1234567",
+    "role": "tenant_admin",
+    "tenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "organizerLevel": "academico",
+    "createdAt": "2025-03-10T08:00:00.000Z"
+  }
+]
+```
+
+<ResponseField name="id" type="string">UUID of the user.</ResponseField>
+<ResponseField name="email" type="string">Unique email address used for login.</ResponseField>
+<ResponseField name="name" type="string | null">First name.</ResponseField>
+<ResponseField name="lastName" type="string | null">Last name / surname.</ResponseField>
+<ResponseField name="documentId" type="string | null">National ID or document number.</ResponseField>
+<ResponseField name="phone" type="string | null">Contact phone number.</ResponseField>
+<ResponseField name="role" type="string">User role. One of `superadmin`, `tenant_admin`, `event_manager`, `access_control`, or `user`.</ResponseField>
+<ResponseField name="tenantId" type="string | null">UUID of the user's tenant. `null` for superadmin accounts.</ResponseField>
+<ResponseField name="organizerLevel" type='"academico" | "amateur" | "registrado"'>Organizer classification. Defaults to `"academico"`.</ResponseField>
+<ResponseField name="createdAt" type="string (ISO 8601)">Timestamp when the account was created.</ResponseField>
+
+---
+
+## POST /api/users
+
+Creates a new user account. The `passwordHash` field accepts a plain-text password — it is hashed with bcrypt (cost 10) before being stored. When creating a `tenant_admin`, personal identification fields become required.
+
+**Authentication:** Not required.
+
+**Content-Type:** `application/json`
+
+<ParamField body="email" type="string" required>
+  Unique email address for the new account.
+</ParamField>
+
+<ParamField body="passwordHash" type="string" required>
+  Plain-text password. The service hashes this before insertion.
+</ParamField>
+
+<ParamField body="role" type="string">
+  User role. Defaults to `"user"` if not provided.
+</ParamField>
+
+<ParamField body="tenantId" type="string">
+  UUID of the tenant to assign the user to.
+</ParamField>
+
+<ParamField body="name" type="string">
+  First name. **Required** when `role` is `"tenant_admin"`.
+</ParamField>
+
+<ParamField body="lastName" type="string">
+  Last name. **Required** when `role` is `"tenant_admin"`.
+</ParamField>
+
+<ParamField body="documentId" type="string">
+  National ID or document number. **Required** when `role` is `"tenant_admin"`.
+</ParamField>
+
+<ParamField body="phone" type="string">
+  Contact phone number. **Required** when `role` is `"tenant_admin"`.
+</ParamField>
+
+```bash
+curl -X POST "https://your-domain.com/api/users" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "carlos.mendez@universidad.edu",
+    "passwordHash": "SecurePass123!",
+    "role": "tenant_admin",
+    "tenantId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+    "name": "Carlos",
+    "lastName": "Méndez",
+    "documentId": "V-98765432",
+    "phone": "+58 414 9876543"
+  }'
+```
+
+**201 Response** — The created user object (same fields as the GET response above).
+
+**Error Responses**
+
+| Status | Description |
+|--------|-------------|
+| `400` | `role` is `"tenant_admin"` but `name`, `lastName`, `documentId`, or `phone` is missing. |
+
+```json
+{
+  "error": "Personal information (name, lastName, documentId, phone) is required for tenant administrators."
+}
+```
+
+---
+
+## GET /api/users/\{id\}
+
+Returns a single user by UUID.
+
+**Authentication:** Not required.
+
+<ParamField path="id" type="string" required>
+  UUID of the user to retrieve.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/users/usr_uuid"
+```
+
+**200 Response** — Single user object. **404** if the user does not exist.
+
+---
+
+## PUT /api/users/\{id\}
+
+Updates an existing user. Only the fields included in the request body are modified. If `passwordHash` is supplied, it is re-hashed before being stored.
+
+**Authentication:** Not required at the route level (enforce access control in your middleware or client).
+
+**Content-Type:** `application/json`
+
+<ParamField path="id" type="string" required>
+  UUID of the user to update.
+</ParamField>
+
+<ParamField body="email" type="string">Updated email address.</ParamField>
+<ParamField body="role" type="string">Updated role.</ParamField>
+<ParamField body="tenantId" type="string | null">Updated tenant assignment. Pass `null` to unlink.</ParamField>
+<ParamField body="passwordHash" type="string">New plain-text password to replace the current one.</ParamField>
+
+```bash
+curl -X PUT "https://your-domain.com/api/users/usr_uuid" \
+  -H "Content-Type: application/json" \
+  -d '{"role": "event_manager"}'
+```
+
+**200 Response** — The updated user object.
+
+---
+
+## DELETE /api/users/\{id\}
+
+Permanently deletes a user account.
+
+**Authentication:** Not required at the route level.
+
+<ParamField path="id" type="string" required>
+  UUID of the user to delete.
+</ParamField>
+
+```bash
+curl -X DELETE "https://your-domain.com/api/users/usr_uuid"
+```
+
+**204 Response** — No content. Deletion was successful.
+
+---
+
+## GET /api/users/managers
+
+Returns the list of managers belonging to the **current session's tenant**. By default only `event_manager` role users are returned, but the `role` query parameter can broaden or narrow the filter.
+
+**Authentication:** Required (session cookie with a valid `tenantId`). Returns `401` if no session or if the session has no `tenantId`.
+
+<ParamField query="role" type="string">
+  Filter by role. Defaults to `"event_manager"` if omitted. Pass any valid role string (e.g. `"access_control"`) to retrieve users with that role instead.
+</ParamField>
+
+```bash
+curl "https://your-domain.com/api/users/managers" \
+  -H "Cookie: session=<your-session-token>"
+
+# Retrieve access control staff instead
+curl "https://your-domain.com/api/users/managers?role=access_control" \
+  -H "Cookie: session=<your-session-token>"
+```
+
+**200 Response**
+
+```json
+[
+  {
+    "id": "usr_uuid",
+    "email": "luis.perez@facultad.edu",
+    "role": "event_manager",
+    "name": "Luis",
+    "lastName": "Pérez",
+    "documentId": "V-11223344",
+    "phone": "+58 416 1122334"
+  }
+]
+```
+
+<ResponseField name="id" type="string">UUID of the manager.</ResponseField>
+<ResponseField name="email" type="string">Manager's email address.</ResponseField>
+<ResponseField name="role" type="string">Role of the user (e.g. `"event_manager"`, `"access_control"`).</ResponseField>
+<ResponseField name="name" type="string | null">First name.</ResponseField>
+<ResponseField name="lastName" type="string | null">Last name.</ResponseField>
+<ResponseField name="documentId" type="string | null">National ID.</ResponseField>
+<ResponseField name="phone" type="string | null">Contact phone.</ResponseField>
+
+---
+
+## POST /api/users/managers
+
+Creates a new manager (or access control staff) and automatically scopes them to the **current session's tenant**. The `tenantId` is never accepted from the request body — it is always taken from the authenticated session to prevent tenant spoofing.
+
+**Authentication:** Required. The session user must have the role `tenant_admin` or `superadmin`, and must have a `tenantId` in their session. Returns `401` otherwise.
+
+**Content-Type:** `application/json`
+
+<ParamField body="email" type="string" required>
+  Unique email for the new manager account.
+</ParamField>
+
+<ParamField body="passwordHash" type="string" required>
+  Plain-text password. Hashed with bcrypt (cost 10) before insertion.
+</ParamField>
+
+<ParamField body="role" type='"event_manager" | "access_control"'>
+  Role to assign. Defaults to `"event_manager"` if an unrecognised value is passed.
+</ParamField>
+
+<ParamField body="name" type="string" required>
+  First name of the new manager.
+</ParamField>
+
+<ParamField body="lastName" type="string" required>
+  Last name of the new manager.
+</ParamField>
+
+<ParamField body="documentId" type="string" required>
+  National ID or document number.
+</ParamField>
+
+<ParamField body="phone" type="string" required>
+  Contact phone number.
+</ParamField>
+
+```bash
+curl -X POST "https://your-domain.com/api/users/managers" \
+  -H "Cookie: session=<tenant-admin-session>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "ana.rivas@facultad.edu",
+    "passwordHash": "TempPass456!",
+    "role": "event_manager",
+    "name": "Ana",
+    "lastName": "Rivas",
+    "documentId": "V-55667788",
+    "phone": "+58 424 5566778"
+  }'
+```
+
+**201 Response** — The newly created manager object.
+
+**Error Responses**
+
+| Status | Description |
+|--------|-------------|
+| `401` | No session, insufficient role, or session lacks a `tenantId`. |
+
+---
+
+## GET /api/users/notifications
+
+Returns a derived list of in-app notifications for the currently authenticated user, based on their event attendance records. No session returns an empty `notifications` array rather than an error.
+
+**Authentication:** Required (session cookie with a valid `userId`). Returns `{ "notifications": [] }` if no valid session is found — this endpoint never returns a `401`.
+
+```bash
+curl "https://your-domain.com/api/users/notifications" \
+  -H "Cookie: session=<your-session-token>"
+```
+
+**200 Response**
+
+```json
+{
+  "notifications": [
+    {
+      "id": "pending-att_uuid",
+      "title": "Pago Pendiente",
+      "message": "Tienes un pago pendiente para el evento \"Congreso de Ingeniería 2025\".",
+      "type": "warning",
+      "link": "/profile",
+      "createdAt": "2025-09-01T12:00:00.000Z"
+    },
+    {
+      "id": "verifying-att_uuid",
+      "title": "Pago en Verificación",
+      "message": "El pago para \"Feria de Ciencias\" está siendo verificado.",
+      "type": "info",
+      "link": "/profile",
+      "createdAt": "2025-09-02T09:30:00.000Z"
+    },
+    {
+      "id": "confirmed-att_uuid",
+      "title": "Entrada Confirmada",
+      "message": "Tu entrada para \"Workshop de Robótica\" ha sido confirmada.",
+      "type": "success",
+      "link": "/profile?viewTicket=ticket-uuid",
+      "createdAt": "2025-09-03T16:45:00.000Z"
+    }
+  ]
+}
+```
+
+<ResponseField name="notifications" type="array">
+  Array of notification objects, sorted by most recent first.
+</ResponseField>
+
+<ResponseField name="notifications[].id" type="string">
+  Prefixed identifier derived from the attendance record. Prefix reflects state: `pending-`, `verifying-`, or `confirmed-`.
+</ResponseField>
+
+<ResponseField name="notifications[].title" type="string">
+  Short notification title shown in the UI.
+</ResponseField>
+
+<ResponseField name="notifications[].message" type="string">
+  Human-readable message describing the notification context, including the event title.
+</ResponseField>
+
+<ResponseField name="notifications[].type" type='"warning" | "info" | "success"'>
+  Semantic type used to determine badge colour and icon in the UI.
+  - `"warning"` — payment registered but no reference uploaded yet.
+  - `"info"` — payment reference uploaded and awaiting admin verification.
+  - `"success"` — payment verified and ticket confirmed.
+</ResponseField>
+
+<ResponseField name="notifications[].link" type="string">
+  Relative URL the user should navigate to for more context. Confirmed tickets include a `?viewTicket=` query param with the ticket token.
+</ResponseField>
+
+<ResponseField name="notifications[].createdAt" type="string (ISO 8601) | null">
+  Timestamp of the underlying attendance record. For confirmed tickets, this is `paymentVerifiedAt` if available, otherwise `createdAt`.
+</ResponseField>

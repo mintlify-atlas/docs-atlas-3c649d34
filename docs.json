@@ -1,72 +1,106 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "UniEvents",
+  "theme": "luma",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
-  },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "primary": "#1E3A5F",
+    "light": "#EAF0F8",
+    "dark": "#0F1F33"
   },
   "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/Edfermachado/proyectoSistemas"
     }
-  },
-  "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/Edfermachado/proyectoSistemas"
     }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Overview",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "architecture"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/tenants-and-universities",
+              "concepts/roles-and-permissions",
+              "concepts/events-and-spaces",
+              "concepts/tickets-and-payments"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Admin Portal",
+            "pages": [
+              "guides/superadmin-dashboard",
+              "guides/managing-universities",
+              "guides/managing-tenants",
+              "guides/managing-users"
+            ]
+          },
+          {
+            "group": "Faculty Admin Portal",
+            "pages": [
+              "guides/faculty-admin-overview",
+              "guides/creating-events",
+              "guides/managing-spaces",
+              "guides/attendee-management",
+              "guides/qr-scanner",
+              "guides/external-requests"
+            ]
+          },
+          {
+            "group": "End-User Experience",
+            "pages": [
+              "guides/user-registration",
+              "guides/browsing-events",
+              "guides/event-registration",
+              "guides/profile-and-tickets"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Authentication",
+            "pages": [
+              "api/auth-overview",
+              "api/auth-session"
+            ]
+          },
+          {
+            "group": "Resources",
+            "pages": [
+              "api/events",
+              "api/users",
+              "api/tenants",
+              "api/universities",
+              "api/spaces",
+              "api/categories",
+              "api/tickets",
+              "api/payments"
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

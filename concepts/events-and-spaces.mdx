@@ -1,0 +1,231 @@
+---
+title: "Events, Spaces, and Conflict Detection"
+sidebarTitle: "Events & Spaces"
+description: "How UniEvents models events and venue spaces, enforces capacity limits, prevents schedule conflicts, and manages event visibility and status."
+---
+
+Every event in UniEvents is anchored to two things: the **tenant** (faculty) that owns it and the **space** (physical venue) where it will take place. This tight coupling lets the system enforce two critical invariants automatically — capacity limits and schedule conflicts. When an event is created or edited, the service layer validates that the chosen space is free for the entire duration of the new event before writing anything to the database.
+
+## Spaces
+
+A space is a physical venue that belongs to a single tenant. Tenants manage their own inventory of spaces (lecture halls, auditoriums, sports courts, etc.) and every event must be assigned to one.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | `uuid` | Primary key, auto-generated |
+| `name` | `varchar(255)` | Display name (e.g., "Auditorium A") |
+| `capacity` | `integer` | Maximum number of attendees the venue holds |
+| `tenantId` | `uuid` | FK → `tenants.id` (non-nullable) |
+| `createdAt` | `timestamp` | Auto-set on creation |
+
+```ts
+// src/db/schema.ts
+export const spaces = pgTable('spaces', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: varchar('name', { length: 255 }).notNull(),
+  capacity: integer('capacity').notNull(),
+  tenantId: uuid('tenant_id').references(() => tenants.id).notNull(),
+  createdAt: timestamp('created_at').defaultNow(),
+});
+```
+
+<Note>
+  When an event does not specify its own `capacity`, the system falls back to the space's `capacity` during attendee registration. This means the venue's physical limit is always the ceiling, even if an organizer forgets to set an event-level cap.
+</Note>
+
+## Events
+
+The `events` table is the central entity of the platform. An event links a tenant, a space, an optional manager, and all the scheduling and payment metadata needed to run a public or private gathering.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | `uuid` | Primary key, auto-generated |
+| `title` | `varchar(255)` | Display title |
+| `slug` | `varchar(350)` | URL-safe unique identifier |
+| `description` | `text` | Optional rich description |
+| `date` | `timestamp` | Start date and time |
+| `duration` | `integer` | Duration in **minutes** (default: 60) |
+| `price` | `decimal(10,2)` | Admission price; `0` means free |
+| `imageUrl` | `varchar(500)` | Cover image URL |
+| `tenantId` | `uuid` | FK → `tenants.id` (non-nullable) |
+| `spaceId` | `uuid` | FK → `spaces.id` (non-nullable) |
+| `capacity` | `integer` | Optional event-level cap (overrides space capacity) |
+| `visibility` | `enum` | `publico` or `privado` |
+| `status` | `varchar(50)` | `pendiente`, `aprobado`, or `rechazado` |
+| `requiresIpProtection` | `boolean` | Enables IP-based access restrictions |
+| `isFeatured` | `boolean` | Surfaces the event on the home page |
+| `paymentPhone` | `varchar(50)` | Mobile payment number for transfers |
+| `paymentId` | `varchar(50)` | Payment account identifier |
+| `paymentBank` | `varchar(100)` | Bank name for payment instructions |
+| `managerId` | `uuid` | FK → `users.id` — the event manager |
+| `createdAt` | `timestamp` | Auto-set on creation |
+
+```ts
+// src/db/schema.ts
+export const events = pgTable('events', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: varchar('title', { length: 255 }).notNull(),
+  slug: varchar('slug', { length: 350 }).unique(),
+  description: text('description'),
+  date: timestamp('date').notNull(),
+  price: decimal('price', { precision: 10, scale: 2 }).default('0'),
+  imageUrl: varchar('image_url', { length: 500 }),
+  duration: integer('duration').notNull().default(60),
+  tenantId: uuid('tenant_id').references(() => tenants.id).notNull(),
+  spaceId: uuid('space_id').references(() => spaces.id).notNull(),
+  capacity: integer('capacity'),
+  visibility: visibilityEnum('visibility').default('publico'),
+  status: varchar('status', { length: 50 }).default('aprobado'),
+  requiresIpProtection: boolean('requires_ip_protection').default(false),
+  isFeatured: boolean('is_featured').default(false),
+  paymentPhone: varchar('payment_phone', { length: 50 }),
+  paymentId: varchar('payment_id', { length: 50 }),
+  paymentBank: varchar('payment_bank', { length: 100 }),
+  managerId: uuid('manager_id').references(() => users.id),
+  createdAt: timestamp('created_at').defaultNow(),
+}, (table) => ({
+  tenantIdx: index('events_tenant_idx').on(table.tenantId),
+  visibilityIdx: index('events_visibility_idx').on(table.visibility),
+  statusIdx: index('events_status_idx').on(table.status),
+  dateIdx: index('events_date_idx').on(table.date),
+}));
+```
+
+## Event Status Lifecycle
+
+The `status` field controls whether an event is publicly visible and whether attendees can register.
+
+<Steps>
+  <Step title="event_manager creates the event">
+    When an `event_manager` submits a new event, it is stored with `status = 'pendiente'`. It is not yet visible to the public and cannot accept registrations.
+  </Step>
+  <Step title="tenant_admin reviews">
+    The faculty admin reviews the event details in the `/faculty-admin` portal.
+  </Step>
+  <Step title="Approved or rejected">
+    - **Approved** → `status` is updated to `'aprobado'`. The event becomes public (subject to visibility rules) and registrations open.
+    - **Rejected** → `status` is updated to `'rechazado'`. The event_manager can revise and resubmit.
+  </Step>
+</Steps>
+
+<Info>
+  Events created directly by a `tenant_admin` or `superadmin` bypass the approval step and are stored with `status = 'aprobado'` immediately.
+</Info>
+
+```
+event_manager creates event
+        │
+        ▼
+   status: 'pendiente'
+        │
+  tenant_admin reviews
+        │
+   ┌────┴────┐
+   ▼         ▼
+'aprobado' 'rechazado'
+```
+
+## Space Conflict Detection
+
+Before any event is written to the database, `EventsService.checkSpaceConflict` verifies that the target space is available for the entire requested time window. The algorithm uses **interval overlap detection**:
+
+> Two intervals `[startA, endA)` and `[startB, endB)` overlap if and only if `startA < endB && startB < endA`.
+
+```ts
+// src/services/events.service.ts
+static async checkSpaceConflict(
+  spaceId: string,
+  eventDate: Date,
+  durationMinutes: number,
+  excludeEventId?: string
+): Promise<boolean> {
+  // Calculate the new event's start and end timestamps
+  const newStart = eventDate.getTime();
+  const newEnd = newStart + durationMinutes * 60 * 1000;
+
+  // Query events within a ±1 day window to handle midnight edge cases
+  const oneDay = 24 * 60 * 60 * 1000;
+  const lowerBound = new Date(newStart - oneDay);
+  const upperBound = new Date(newEnd + oneDay);
+
+  const overlappingEvents = await db.query.events.findMany({
+    where: and(
+      eq(events.spaceId, spaceId),
+      gte(events.date, lowerBound),
+      lte(events.date, upperBound)
+    ),
+  });
+
+  for (const event of overlappingEvents) {
+    // Skip the event being edited (update flow)
+    if (excludeEventId && event.id === excludeEventId) continue;
+
+    const eventStart = event.date.getTime();
+    const eventEnd = eventStart + event.duration * 60 * 1000;
+
+    // Overlap condition: startA < endB && startB < endA
+    if (newStart < eventEnd && eventStart < newEnd) {
+      return true; // conflict found
+    }
+  }
+
+  return false; // space is free
+}
+```
+
+If a conflict is detected, `createEvent` throws with error code `CONF_001`:
+
+```ts
+// src/services/events.service.ts
+static async createEvent(data: { ... }) {
+  const hasConflict = await this.checkSpaceConflict(
+    data.spaceId,
+    data.date,
+    data.duration
+  );
+
+  if (hasConflict) {
+    throw new Error('CONF_001: El espacio ya está reservado para esa fecha y hora.');
+  }
+
+  const slug = await generateUniqueSlug('events', data.title);
+  const [newEvent] = await db.insert(events).values({ ...data, slug }).returning();
+  return newEvent;
+}
+```
+
+The same check runs during `updateEvent`, passing the current event's `id` as `excludeEventId` so the event does not conflict with itself:
+
+```ts
+// src/services/events.service.ts — update flow
+const hasConflict = await this.checkSpaceConflict(
+  spaceId,
+  eventDate,
+  duration,
+  id // exclude this event from the conflict check
+);
+```
+
+<Warning>
+  Conflict detection only applies to events within the same `spaceId`. Two events in different spaces — even at the same time — do not conflict with each other.
+</Warning>
+
+## Visibility
+
+The `visibility` enum controls who can discover and view an event.
+
+| Value | Behaviour |
+|---|---|
+| `publico` | Listed on public event pages; discoverable by all visitors |
+| `privado` | Hidden from public listings; accessible only via direct link or by authenticated tenant users |
+
+```ts
+// src/db/schema.ts
+export const visibilityEnum = pgEnum('visibility', ['publico', 'privado']);
+```
+
+Events with `isFeatured = true` are surfaced prominently on the home page regardless of which tenant created them. Only `tenant_admin` and `superadmin` can toggle the featured flag.
+
+<Tip>
+  Use `privado` visibility for internal faculty events (staff meetings, restricted workshops) and reserve `isFeatured` for high-profile events you want to promote across the entire university portal.
+</Tip>

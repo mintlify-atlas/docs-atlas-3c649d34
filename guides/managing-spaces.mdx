@@ -1,0 +1,117 @@
+---
+title: "Managing Venue Spaces for Events"
+sidebarTitle: "Spaces"
+description: "Create and configure physical venue spaces within your faculty — assign capacities and prevent scheduling conflicts across your event calendar."
+---
+
+Spaces represent the physical venues that faculty events take place in. Every event in UniEvents must be assigned to a space, which establishes the physical location and contributes to the automatic conflict detection that prevents double-booking. Faculty admins manage their spaces from the `/faculty-admin/spaces` page, with full CRUD access available to `tenant_admin` and `event_manager` roles.
+
+## What is a Space?
+
+A space is a physical venue owned and managed by a faculty tenant. It can be a classroom, an auditorium, a sports field, a lab, or any bookable location within the faculty. The `spaces` table in the database has three core fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `name` | `varchar(255)` | The display name of the venue (e.g. "Auditorio Principal", "Aula 204"). |
+| `capacity` | `integer` | The maximum number of people the venue can physically hold. |
+| `tenantId` | `uuid` | The faculty tenant this space belongs to. Spaces are always tenant-scoped. |
+
+Spaces are linked to events via the `spaceId` foreign key on the `events` table. A single space can be used by many events — but never by two events at the same time.
+
+## Creating a Space
+
+Navigate to `/faculty-admin/spaces/new`. Enter the space name and its physical capacity, then submit the form. The space will be scoped to your faculty's `tenantId` automatically.
+
+**Example — creating a space via the API:**
+
+```json
+POST /api/spaces
+Content-Type: application/json
+
+{
+  "name": "Auditorio Simón Bolívar",
+  "capacity": 400,
+  "tenantId": "8f3e1a2b-1234-5678-abcd-ef0123456789"
+}
+```
+
+**Success response** (`201 Created`):
+
+```json
+{
+  "id": "spc-uuid",
+  "name": "Auditorio Simón Bolívar",
+  "capacity": 400,
+  "tenantId": "8f3e1a2b-1234-5678-abcd-ef0123456789",
+  "createdAt": "2025-08-01T10:00:00.000Z"
+}
+```
+
+## Editing a Space
+
+Navigate to `/faculty-admin/spaces/[id]/edit` to update a space's name or capacity. You can update either field independently — both are optional in the `PUT` request body.
+
+## Space Availability and Conflict Detection
+
+Once a space is assigned to an event, it is **blocked for the entire duration** of that event. The blocked window runs from the event's `date` through `date + (duration × 60 seconds)`.
+
+The `EventsService.checkSpaceConflict` method uses interval overlap logic to determine whether a new booking collides with an existing one:
+
+```ts
+// A conflict exists when:
+newStart < existingEnd && existingStart < newEnd
+```
+
+This check is applied on **every event creation and every event update** that changes the space, date, or duration. If a conflict is found, the API returns `HTTP 409` with error code `CONF_001`, and the creation or update is aborted.
+
+<Note>
+  When **editing** an existing event, the conflict check automatically excludes the event being edited from the overlap scan — so changing an event's duration without changing its space or start time will not conflict with itself.
+</Note>
+
+## Capacity vs. Event Capacity
+
+Spaces define a **physical capacity** — the maximum number of people that can fit in the venue. Events can optionally define their own **event capacity** (the `capacity` field on the `events` table), which must be equal to or lower than the space's physical limit.
+
+The `AttendeesService.registerAttendee` method enforces the effective capacity at registration time:
+
+```ts
+const capacity = event.capacity ?? event.space?.capacity;
+```
+
+If neither the event nor the space defines a capacity, registration is unlimited. If a capacity is set and the event is sold out, registration returns an error.
+
+## API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/api/spaces?tenantId={id}` | List all spaces for a faculty tenant. |
+| `POST` | `/api/spaces` | Create a new space. Body: `{ name, capacity, tenantId }`. |
+| `GET` | `/api/spaces/{id}` | Retrieve a single space by ID. |
+| `PUT` | `/api/spaces/{id}` | Update a space's name and/or capacity. |
+| `DELETE` | `/api/spaces/{id}` | Delete a space (only if no active events are assigned). |
+
+**Listing spaces for a tenant:**
+
+```bash
+curl "https://your-domain.com/api/spaces?tenantId=8f3e1a2b-1234-5678-abcd-ef0123456789" \
+  -H "Cookie: session=<your-jwt-cookie>"
+```
+
+```json
+[
+  {
+    "id": "spc-uuid-1",
+    "name": "Auditorio Simón Bolívar",
+    "capacity": 400,
+    "tenantId": "8f3e1a2b-1234-5678-abcd-ef0123456789",
+    "createdAt": "2025-07-01T08:00:00.000Z"
+  },
+  {
+    "id": "spc-uuid-2",
+    "name": "Sala de Conferencias B",
+    "capacity": 60,
+    "tenantId": "8f3e1a2b-1234-5678-abcd-ef0123456789",
+    "createdAt": "2025-07-15T09:30:00.000Z"
+  }
+]
+```
